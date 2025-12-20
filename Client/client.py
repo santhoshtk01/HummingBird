@@ -1,8 +1,11 @@
+import logging
 import socket
 import time
 import threading
-
 from utils import read_perf_metrics
+
+logging.basicConfig(filename='client.log', level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
+
 
 HOST = "localhost"
 UDP_PORT = 5000
@@ -28,7 +31,7 @@ def send_alert(metric_id, metric_value):
     alert = bytes([metric_id, metric_value])
     client_tcp.send(alert)
     client_tcp.close()
-    print(f"Alert sent.")
+    logging.info(f"Alert sent.")
 
 
 def monitor_metrics(metrics: tuple):
@@ -54,6 +57,6 @@ while True:
     ack, address = client_udp.recvfrom(1024)
 
     if ack and ack.decode() == f"ACK-{sequence_number}":
-        print(f"ACK-{sequence_number} received.")
+        logging.info(f"ACK-{sequence_number} received.")
 
 

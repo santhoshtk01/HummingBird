@@ -1,8 +1,12 @@
+import logging
 import socket
 import select
 import threading
 from collections import deque
 from utils import handle_alert
+
+logging.basicConfig(filename='server.log', level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
+
 
 HOST = "localhost"
 UDP_PORT = 5000
@@ -22,7 +26,7 @@ storage = {}
 
 server_udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 server_udp.bind((HOST, UDP_PORT))
-print(f"UDP server listening on {HOST}:{UDP_PORT}")
+logging.info(f"UDP server listening on {HOST}:{UDP_PORT}")
 
 
 def start_tcp_server():
@@ -38,7 +42,7 @@ def start_tcp_server():
 
     server_tcp.listen()
     server_tcp.setblocking(False)
-    print(f"TCP server listening on {HOST}:{TCP_PORT}")
+    logging.info(f"TCP server listening on {HOST}:{TCP_PORT}")
 
     # Register the server on the epoll
     epoll.register(server_tcp.fileno(), select.EPOLLIN)
@@ -87,7 +91,7 @@ def start_tcp_server():
 
                     # Start a new thread to show the time series
                     threading.Thread(target=handle_alert, args=(METRICS_MAPPING[alert_type], storage[fd_to_client_addr[fd]])).start()
-                    print(f"Received {alert_type} with {percent}%")
+                    logging.info(f"Received {alert_type} with {percent}%")
 
 # Start the TCP server as a thread
 threading.Thread(target=start_tcp_server).start()
@@ -100,10 +104,7 @@ while True:
     if addr[0] not in storage.keys():
         storage[addr[0]] = deque(maxlen=120)
     storage[addr[0]].append(list(data[2:]))
-
-    print("Received message:", list(data))
     seq = list(data)[0]
-
     server_udp.sendto(f"ACK-{seq + 1}".encode(), addr)
-    print(f"ACK-{seq + 1} sent.")
+    logging.info(f"ACK-{seq + 1} sent.")
 

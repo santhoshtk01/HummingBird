@@ -19,33 +19,30 @@ client_udp.setblocking(False)
 
 
 # Send Alert through TCP.
-# A, Metric_name, 0-5%
-def send_alert(metric: tuple[str, float]):
+def send_alert(metric_id, metric_value):
     # Create a TCP connection
     client_tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     client_tcp.connect((HOST, TCP_PORT))
 
     # Pack the alert message
-    alert = bytes(['A', *metric])
+    alert = bytes([metric_id, metric_value])
     client_tcp.send(alert)
     client_tcp.close()
     print(f"Alert sent.")
 
 
 def monitor_metrics(metrics: tuple):
-    metric_names = ["CPU", "MEM", "DISK-R", "DISK-W", "NET-U", "NET-D"]
-
     for i in range(6):
         if metrics[i] >= THRESHOLD:
             # Create a thread and send
-            alert_thread = threading.Thread(target=send_alert, args=((metric_names[i], metrics[i])))
+            alert_thread = threading.Thread(target=send_alert, args=(i, metrics[i]))
             alert_thread.start()
             break
 
-# SIMPLE STOP-AND-WAIT
 while True:
 
     data_segment = read_perf_metrics()
+    monitor_metrics(data_segment)
     segment = bytes(((sequence_number,) + data_segment))
 
     # Send the current segment

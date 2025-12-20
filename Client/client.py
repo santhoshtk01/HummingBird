@@ -1,54 +1,62 @@
 import socket
 import time
+import threading
+
 from utils import read_perf_metrics
 
 HOST = "localhost"
-PORT = 5001
-
-# Using 2 bytes for sequence number
+UDP_PORT = 5000
+TCP_PORT = 5001
 MAX_SEQUENCE = 65536
-
-# Buffer holds upto 5 un-acknowledged segment
-BUFFER = {}
+THRESHOLD = 95
 
 sequence_number = 0
 
 # Create a UDP client socket
-client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-client.connect((HOST, PORT))
-client.setblocking(False)
+client_udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+client_udp.connect((HOST, UDP_PORT))
+client_udp.setblocking(False)
 
+
+# Send Alert through TCP.
+# A, Metric_name, 0-5%
+def send_alert(metric: tuple[str, float]):
+    # Create a TCP connection
+    client_tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    client_tcp.connect((HOST, TCP_PORT))
+
+    # Pack the alert message
+    alert = bytes(['A', *metric])
+    client_tcp.send(alert)
+    client_tcp.close()
+    print(f"Alert sent.")
+
+
+def monitor_metrics(metrics: tuple):
+    metric_names = ["CPU", "MEM", "DISK-R", "DISK-W", "NET-U", "NET-D"]
+
+    for i in range(6):
+        if metrics[i] >= THRESHOLD:
+            # Create a thread and send
+            alert_thread = threading.Thread(target=send_alert, args=((metric_names[i], metrics[i])))
+            alert_thread.start()
+            break
+
+# SIMPLE STOP-AND-WAIT
 while True:
 
     data_segment = read_perf_metrics()
     segment = bytes(((sequence_number,) + data_segment))
 
-    # If `BUFFER` has data send it along with the current segment.
-    if BUFFER:
-        for seq_number, seg in BUFFER.items():
-            client.sendto(seg, (HOST, PORT))
-
     # Send the current segment
-    client.sendto(segment, (HOST, PORT))
+    client_udp.sendto(segment, (HOST, UDP_PORT))
     sequence_number = (sequence_number + 1) % MAX_SEQUENCE
 
     time.sleep(5.0)
 
-    ack = None
-    # Wait for ACK
-    try:
-        ack, address = client.recvfrom(1024)
-    except BlockingIOError:
-        pass
+    ack, address = client_udp.recvfrom(1024)
 
     if ack and ack.decode() == f"ACK-{sequence_number}":
-        # If the segment was buffered.
-        if sequence_number - 1 in BUFFER:
-            del BUFFER[sequence_number - 1]
         print(f"ACK-{sequence_number} received.")
-    else:
-        BUFFER[sequence_number - 1] = segment
 
-        if len(BUFFER) == 5:
-            break
 

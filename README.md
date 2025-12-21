@@ -1,6 +1,6 @@
 # 🐦 Humming Bird
 A small scale UDP&TCP based performance monitoring tool. This tool will be a great fit for monitoring
-`CPU%, MEM%, DISK-READ%, DISK-WRITE%, NETWORK-UPLOAD%` and `NETWORK-DOWNLOAD%`. This project has two core components "server" and "client".
+`CPU%, MEM%, DISK-READ%, DISK-WRITE%, NETWORK-UPLOAD%` and `NETWORK-DOWNLOAD%` for multiple servers. This project has two core components "server" and "client".
 It Continuously sends the performance metrics to the server. If any of the above metrics touches 95% an alert is sent to the server. The server would then show the time-series analysis of the performance metrics upto past 120 data points.
 
 `NOTE: If you have high end machines you can customize the data points as you need.`
